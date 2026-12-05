@@ -77,9 +77,39 @@ export default function Footer({ locale = "en" }: { locale?: Locale }) {
               {t("Scan to add us on WeChat", "扫码添加微信", "掃碼加入微信")}
             </span>
           </a>
-          <Link href={href("/contact#social")} className="footer-social">
-            {t("Xiaohongshu", "小红书", "小紅書")} · {contactInfo.xiaohongshuId}
-          </Link>
+          {contactInfo.xiaohongshuUrl ? (
+            <a
+              href={contactInfo.xiaohongshuUrl}
+              className="footer-social"
+              target="_blank"
+              rel="noopener"
+            >
+              {t("Xiaohongshu", "小红书", "小紅書")} ·{" "}
+              {contactInfo.xiaohongshuId} <ArrowUpRight size={13} />
+            </a>
+          ) : (
+            <Link href={href("/contact#social")} className="footer-social">
+              {t("Xiaohongshu", "小红书", "小紅書")} ·{" "}
+              {contactInfo.xiaohongshuId}
+            </Link>
+          )}
+          <a
+            href={contactInfo.facebookUrl}
+            className="footer-social"
+            target="_blank"
+            rel="noopener"
+          >
+            Facebook <ArrowUpRight size={13} />
+          </a>
+          <a
+            href={contactInfo.listing51Url}
+            className="footer-social"
+            target="_blank"
+            rel="noopener"
+          >
+            {t("51.ca listing", "51 商家", "51 商家")}{" "}
+            <ArrowUpRight size={13} />
+          </a>
         </div>
         <div>
           <p className="eyebrow">
