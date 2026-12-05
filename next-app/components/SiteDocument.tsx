@@ -60,6 +60,7 @@ const schema = {
     "Home staging and property styling based in Stouffville, serving Toronto and the Greater Toronto Area.",
   email: contactInfo.email,
   telephone: "+14168771878",
+  sameAs: contactInfo.profiles,
   address: {
     "@type": "PostalAddress",
     streetAddress: "13036 McCowan Rd",

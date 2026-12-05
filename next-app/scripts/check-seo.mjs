@@ -196,6 +196,58 @@ assert.equal(
   ).trim(),
   "google-site-verification: google06bc8259bbb1d8f0.html",
 );
+// The *.vercel.app copy of production must redirect its pages to the real
+// domain, but leave /api alone: Vercel cron requests do not follow redirects.
+const { redirects: redirectRules } = JSON.parse(
+  await readFile(resolve(root, ".next/routes-manifest.json"), "utf8"),
+);
+const duplicateHost = redirectRules.find((rule) =>
+  rule.has?.some((item) => item.type === "host" && /vercel/.test(item.value)),
+);
+assert.ok(duplicateHost, "Missing redirect for the vercel.app duplicate");
+assert.equal(duplicateHost.statusCode, 308, "Duplicate host redirect: 308");
+assert.equal(duplicateHost.destination, `${origin}/:path`);
+const hostPattern = new RegExp(
+  `^${duplicateHost.has.find((item) => item.type === "host").value}$`,
+);
+assert.ok(hostPattern.test("lisastaging-github-io.vercel.app"));
+assert.ok(!hostPattern.test("www.oaktime.ca"), "Real domain must not redirect");
+for (const [pathname, redirected] of [
+  ["/", true],
+  ["/zh", true],
+  ["/zh-hant/about", true],
+  ["/house38", true],
+  ["/api/inquiries/retry", false],
+  ["/_next/static/chunks/main.js", false],
+])
+  assert.equal(
+    new RegExp(duplicateHost.regex).test(pathname),
+    redirected,
+    `Duplicate host redirect for ${pathname}`,
+  );
+// The business's own pages elsewhere must be in the business schema and be
+// ordinary crawlable footer links in every language.
+const business = [
+  ...pages
+    .get("/")
+    .matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g),
+]
+  .flatMap((match) => JSON.parse(match[1]))
+  .find((entity) => entity["@type"] === "LocalBusiness");
+for (const profile of [
+  "https://www.facebook.com/p/Oaktime-Staging-61574262076090/",
+  "https://merchant.51.ca/merchants/6755",
+]) {
+  assert.ok(
+    business?.sameAs?.includes(profile),
+    `Business schema should list ${profile} in sameAs`,
+  );
+  for (const home of ["/", "/zh", "/zh-hant"])
+    assert.ok(
+      pages.get(home).includes(`href="${profile}"`),
+      `Footer link to ${profile} missing on ${home}`,
+    );
+}
 console.log(
   `SEO build checks passed: ${urls.length} indexable URLs, ${projects.length * 3} noindex project pages, three languages, HTTP headers, region links, schema and lazy images.`,
 );

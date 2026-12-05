@@ -49,6 +49,23 @@
 
 API、错误页和 Vercel Preview 不作为搜索页面；不要向 Google 提交这些网址。Preview 的 noindex 应继续保留。
 
+## Vercel 默认域名的重复副本
+
+2026-12-04 核对：正式版本同时可通过 `lisastaging-github-io.vercel.app` 访问。该副本虽有指向 `www.oaktime.ca` 的 canonical，Google 仍收录了其中的关于页和隐私页，与正式域名分散排名。
+
+`next.config.ts` 的 `redirects()` 现在把正式环境中所有 `*.vercel.app` 主机的页面 308 跳转到 `SITE_URL` 的相同路径。两点不要改动：
+
+- `/api/` 不跳转。Vercel 的定时任务不会跟随跳转，跳转会让询价重试任务失效。
+- 只在 `VERCEL_ENV=production` 时生效，Preview 部署照常可用并保持 noindex。
+
+重复副本的搜索结果要等 Google 重新抓取到跳转后才会消失，不需要也不应该为 vercel.app 网址请求编入索引。
+
+## 站外主页关联（sameAs）
+
+`lib/contact.ts` 列出公司在其他网站的主页（Facebook 主页、51 商家页），输出到 LocalBusiness 结构化数据的 `sameAs`，并在页脚“联系团队”一栏显示为普通外链，帮助搜索引擎把这些页面与本站认作同一家公司。只填写公司自己管理的页面；新增 Google 商家资料时在此补充，并同步更新 `scripts/check-seo.mjs`。这些站外页面本身也应填写 `https://www.oaktime.ca` 作为网站。
+
+小红书主页网址尚未确认：`xiaohongshuUrl` 留空时，页脚只显示账号 ID 并链接到联系页；填入确认后的主页网址后，页脚自动改为外链，并加入 `sameAs`。不要拼接或猜测该网址。
+
 ## 维护顺序
 
 站点地图被成功读取，只说明 Google 已获得主要页面的网址列表，不等于全部抓取或收录。索引汇总报告有更新时间，单个页面的最新状态优先通过“网址检查”核对。案例详情显示“被 noindex 排除”是预期结果，不应当作待修复的 SEO 错误。
