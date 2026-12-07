@@ -495,25 +495,93 @@ address {
 }
 .explorer-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
-  height: 535px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  height: 610px;
   border: 1px solid var(--line);
+  background: var(--paper);
+}
+.explorer-body.view-list {
+  display: block;
+  height: auto;
+}
+.view-list .explorer-map,
+.view-list .explorer-spotlight,
+.view-map .explorer-list {
+  display: none;
 }
 .explorer-map {
   position: relative;
   height: 100%;
   min-width: 0;
-  background: #e9eadf;
+  background: #e9e7df;
+  isolation: isolate;
+}
+/* A soft inner edge, so the map sits in the page instead of on top of it. */
+.explorer-map::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 450;
+  pointer-events: none;
+  box-shadow: inset 0 0 70px rgb(48 55 46 / 0.14);
 }
 .leaflet-project-map {
   height: 100%;
   width: 100%;
   font-family: var(--font-body), Arial, sans-serif;
-  background: #e9eadf;
+  background: #e9e7df;
   z-index: 1;
+}
+/* Tone the standard map tiles down to the site's warm, quiet palette. */
+.leaflet-project-map .leaflet-tile-pane {
+  filter: grayscale(0.82) sepia(0.2) brightness(1.03) contrast(0.92);
 }
 .leaflet-container a {
   color: var(--ink);
+}
+.leaflet-project-map .leaflet-bar {
+  border: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: 0 2px 12px rgb(48 55 46 / 0.1);
+}
+.leaflet-project-map .leaflet-bar a {
+  width: 34px;
+  height: 34px;
+  line-height: 32px;
+  border-radius: 0;
+  border-bottom-color: var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 400;
+}
+.leaflet-project-map .leaflet-bar a:hover,
+.leaflet-project-map .leaflet-bar a:focus-visible {
+  background: var(--sand);
+}
+.leaflet-project-map .leaflet-control-attribution {
+  padding: 1px 7px;
+  background: rgb(250 248 243 / 0.8);
+  color: var(--muted);
+  font-size: 9px;
+}
+.map-reset {
+  position: absolute;
+  z-index: 500;
+  top: 11px;
+  right: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  box-shadow: 0 2px 12px rgb(48 55 46 / 0.1);
+}
+.map-reset:hover {
+  background: var(--sand);
 }
 .map-placeholder {
   height: 100%;
@@ -529,38 +597,395 @@ address {
   background:
     radial-gradient(ellipse at center, #e1e7d8, transparent), var(--sand);
 }
+/* Slim pins that float just above the map, each with a small shadow on the ground. */
+.oaktime-marker .ground {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 9px;
+  height: 4px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: rgb(30 35 28 / 0.42);
+  filter: blur(1.2px);
+  transition: transform 0.3s ease;
+}
+.oaktime-marker .pin {
+  --pin-size: 1;
+  --pin-lift: -2px;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 19px;
+  height: 27px;
+  margin-left: -9.5px;
+  color: var(--olive);
+  transform: translateY(var(--pin-lift)) scale(var(--pin-size));
+  transform-origin: 50% 100%;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1.3);
+}
+.oaktime-marker .pin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.2));
+}
+.oaktime-marker .pin path {
+  fill: currentColor;
+  stroke: white;
+  stroke-width: 1.3;
+}
+.oaktime-marker .pin circle {
+  fill: white;
+}
+.oaktime-marker .pin b {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 71%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font:
+    600 10px var(--font-body),
+    Arial,
+    sans-serif;
+}
+.oaktime-marker .pin.is-group {
+  width: 23px;
+  height: 32.5px;
+  margin-left: -11.5px;
+}
+.oaktime-marker .pin.is-group circle {
+  display: none;
+}
+/* Seen from far away the pins crowd together, so draw them smaller. */
+.leaflet-project-map.is-far .pin:not(.is-active) {
+  --pin-size: 0.74;
+}
+.leaflet-project-map.is-far .ground {
+  transform: scale(0.74);
+}
+.oaktime-marker:hover .pin,
+.oaktime-marker:focus-visible .pin {
+  --pin-lift: -6px;
+}
+.oaktime-marker:hover .ground,
+.oaktime-marker:focus-visible .ground {
+  transform: scale(0.7);
+}
+/* The project in focus: a larger copper pin that drops in and hovers. */
+.oaktime-marker .pin.is-active {
+  width: 28px;
+  height: 39.5px;
+  margin-left: -14px;
+  color: var(--copper);
+  animation:
+    pin-drop 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.25) both,
+    pin-float 3s 0.55s ease-in-out infinite;
+}
+.oaktime-marker .pin.is-active.is-group {
+  width: 30px;
+  height: 42.5px;
+  margin-left: -15px;
+}
+.oaktime-marker .pin.is-active b {
+  font-size: 12px;
+}
+/* Rings spread over the ground from the point the pin marks. */
+.oaktime-marker .ripple {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 26px;
+  height: 12px;
+  margin-left: -13px;
+  border: 1.5px solid var(--copper);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: pin-ripple 2.6s ease-out infinite;
+}
+.oaktime-marker .ripple + .ripple {
+  animation-delay: 1.3s;
+}
+@keyframes pin-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+@keyframes pin-float {
+  from,
+  to {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes pin-ripple {
+  from {
+    transform: scale(0.3);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.leaflet-tooltip.oaktime-pin-label {
+  padding: 7px 12px 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 6px 22px rgb(48 55 46 / 0.24);
+  font-family: var(--font-body), Arial, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  animation: spot-in 0.45s ease both;
+}
+.leaflet-tooltip-top.oaktime-pin-label::before {
+  border-top-color: var(--paper);
+}
+.oaktime-pin-label strong {
+  display: block;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.oaktime-pin-label span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+/* The project in focus: a large photo, the tour controls and a thumbnail strip. */
+.explorer-spotlight {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--olive);
+  color: var(--paper);
+}
+.spot-photo {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #2c332a;
+}
+.spot-photo img {
+  object-fit: cover;
+  opacity: 0;
+}
+/* The new photo fades in over the previous one; both drift slowly closer. */
+.spot-photo img.is-before,
+.spot-photo img.is-active {
+  opacity: 1;
+  animation:
+    spot-in 0.9s ease both,
+    spot-drift 9s ease-out both;
+}
+.spot-photo img.is-before {
+  z-index: 1;
+}
+.spot-photo img.is-active {
+  z-index: 2;
+}
+.spot-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(
+    to top,
+    rgb(22 26 20 / 0.8) 0%,
+    rgb(22 26 20 / 0.3) 34%,
+    rgb(22 26 20 / 0) 60%
+  );
+}
+.spot-caption {
+  position: absolute;
+  z-index: 4;
+  left: 28px;
+  right: 28px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: spot-rise 0.7s 0.15s ease both;
+}
+.spot-caption .eyebrow {
+  font-size: 9px;
+  color: #e3e6da;
+}
+.spot-caption strong {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 38px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+.spot-caption > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #e3e6da;
+}
+.spot-photo:hover .spot-caption > span,
+.spot-photo:focus-visible .spot-caption > span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.spot-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 16px 8px 12px;
+}
+.spot-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--paper);
+  transition: background 0.2s;
+}
+.spot-controls button:hover {
+  background: rgb(255 255 255 / 0.13);
+}
+.spot-count {
+  margin-left: auto;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 21px;
+}
+.spot-count em {
+  font-family: var(--font-body), Arial, sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  color: #b9c0ae;
+}
+.spot-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.16);
+}
+/* The tour moves on when this bar is full, so pausing the bar pauses the tour. */
+.spot-progress i {
+  display: block;
+  height: 100%;
+  background: #dcae8d;
+  transform-origin: left;
+  animation: spot-progress 6.5s linear both paused;
+}
+.spot-progress i.is-short {
+  animation-duration: 3s;
+}
+.spot-progress i[data-running="true"] {
+  animation-play-state: running;
+}
+.spot-strip {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 16px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.28) transparent;
+}
+.spot-strip button {
+  flex: none;
+  width: 74px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  background: #2c332a;
+  opacity: 0.5;
+  transition: opacity 0.3s;
+}
+.spot-strip button:hover {
+  opacity: 0.85;
+}
+.spot-strip button[aria-current="true"] {
+  opacity: 1;
+  outline: 2px solid #dcae8d;
+  outline-offset: -2px;
+}
+.spot-strip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes spot-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes spot-drift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.07);
+  }
+}
+@keyframes spot-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes spot-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
 .explorer-list {
+  max-height: 610px;
   min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--paper);
-  border-left: 1px solid var(--line);
-}
-.selected-project {
-  background: var(--olive);
-  color: var(--paper);
-  padding: 23px 25px;
-}
-.selected-project .eyebrow {
-  font-size: 8px;
-  color: #d8ddcf;
-}
-.selected-project h3 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 28px;
-  margin-top: 10px;
-}
-.selected-project p {
-  font-size: 10px;
-  margin-top: 9px;
-  color: #d8ddcf;
 }
 .project-list-scroll {
   overflow: auto;
   overscroll-behavior: contain;
   flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
 }
 .map-list-item {
   display: flex;
@@ -568,6 +993,7 @@ address {
   gap: 17px;
   padding: 16px 21px;
   border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
 }
 .map-list-item.selected {
   background: #e9ecdf;
@@ -605,6 +1031,7 @@ address {
 }
 .load-more {
   display: block;
+  grid-column: 1 / -1;
   width: 100%;
   padding: 18px;
   border: 0;
@@ -616,53 +1043,6 @@ address {
   color: var(--muted);
   margin-top: 15px;
 }
-.oaktime-marker span {
-  display: flex;
-  width: 30px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid white;
-  border-radius: 50%;
-  background: var(--olive);
-  color: white;
-  box-shadow: 0 2px 7px #0003;
-  font:
-    600 12px var(--font-body),
-    Arial,
-    sans-serif;
-}
-.oaktime-marker span.active {
-  background: var(--copper);
-  transform: scale(1.15);
-}
-.project-popup {
-  max-height: 190px;
-  overflow: auto;
-  min-width: 150px;
-}
-.project-popup small {
-  font-size: 8px;
-  letter-spacing: 0.15em;
-}
-.project-popup > div {
-  padding-top: 9px;
-}
-.project-popup button {
-  display: block;
-  font-weight: 600;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  padding: 0;
-  font-size: 12px;
-}
-.project-popup a {
-  display: block;
-  font-size: 11px;
-  margin-top: 3px;
-  text-decoration: underline;
-}
 .map-error {
   position: absolute;
   bottom: 0;
@@ -673,9 +1053,24 @@ address {
   font-size: 11px;
   z-index: 500;
 }
-.view-switch,
-.mobile-map-card {
-  display: none;
+.view-switch {
+  display: flex;
+  border: 1px solid var(--line);
+}
+.view-switch button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  padding: 8px 15px;
+  background: none;
+  color: var(--ink);
+  font-size: 12px;
+}
+.view-switch button[aria-pressed="true"] {
+  background: var(--olive);
+  color: var(--paper);
 }
 .process-section {
   background: var(--olive);
@@ -1247,6 +1642,15 @@ details p {
   .wrap {
     width: calc(100% - 64px);
   }
+  .explorer-body {
+    height: 560px;
+  }
+  .project-list-scroll {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spot-caption strong {
+    font-size: 32px;
+  }
   .navigation {
     gap: 20px;
   }
@@ -1366,18 +1770,35 @@ details p {
   }
   .explorer-body {
     display: block;
-    height: 520px;
+    height: auto;
   }
   .explorer-map {
-    height: 520px;
+    height: 340px;
+  }
+  .spot-photo {
+    flex: none;
+    aspect-ratio: 4 / 3;
+  }
+  .spot-caption {
+    left: 18px;
+    right: 18px;
+    bottom: 16px;
+  }
+  .spot-caption strong {
+    font-size: 30px;
+  }
+  .spot-strip button {
+    width: 66px;
+    height: 48px;
   }
   .explorer-list {
-    height: 520px;
-    border-left: 0;
+    max-height: 520px;
   }
-  .view-map .explorer-list,
-  .view-list .explorer-map {
-    display: none;
+  .project-list-scroll {
+    grid-template-columns: 1fr;
+  }
+  .map-list-item {
+    border-right: 0;
   }
   .explorer-toolbar {
     flex-wrap: wrap;
@@ -1396,63 +1817,11 @@ details p {
     max-width: 200px;
   }
   .view-switch {
-    display: flex;
-    gap: 0;
     width: 100%;
-    border: 1px solid var(--line);
   }
   .view-switch button {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    border: 0;
     padding: 10px;
     flex: 1;
-    background: none;
-    font-size: 12px;
-  }
-  .view-switch button[aria-pressed="true"] {
-    background: var(--olive);
-    color: var(--paper);
-  }
-  .mobile-map-card {
-    position: absolute;
-    z-index: 500;
-    bottom: 25px;
-    left: 15px;
-    right: 15px;
-    padding: 10px;
-    background: var(--paper);
-    display: flex;
-    gap: 14px;
-    box-shadow: 0 3px 20px #0002;
-  }
-  .mobile-map-card img {
-    object-fit: cover;
-    width: 96px;
-    height: 76px;
-  }
-  .mobile-map-card > span {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-  .mobile-map-card small {
-    font-size: 9px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-  }
-  .mobile-map-card strong {
-    font-family: var(--font-display), Georgia, serif;
-    font-size: 25px;
-    font-weight: 500;
-    line-height: 1.25;
-  }
-  .mobile-map-card span span {
-    font-size: 10px;
-    margin-top: 3px;
   }
   .process-grid {
     gap: 27px;
@@ -1500,6 +1869,9 @@ details p {
   }
 }
 @media (max-width: 520px) {
+  .explorer-map {
+    height: 300px;
+  }
   .hero-section {
     min-height: 575px;
   }

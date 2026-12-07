@@ -140,6 +140,24 @@ export default function HomePage({ locale = "en" }: { locale?: Locale }) {
           </Link>
         </div>
       </section>
+      <section id="project-map" className="section wrap map-section">
+        <div className="section-top">
+          <div>
+            <p className="eyebrow">{t("IN YOUR NEIGHBOURHOOD")}</p>
+            <h2>
+              {t("A little closer")}
+              {locale === "en" ? " " : null}
+              <em>{t("to home.")}</em>
+            </h2>
+          </div>
+          <p className="section-description">
+            {t(
+              "Explore our staging projects across the GTA and beyond. Find a space near you.",
+            )}
+          </p>
+        </div>
+        <ProjectExplorer projects={projectSummaries} locale={locale} />
+      </section>
       <FurniturePreview locale={locale} />
       <section id="selected-work" className="section work-section">
         <div className="wrap">
@@ -168,24 +186,6 @@ export default function HomePage({ locale = "en" }: { locale?: Locale }) {
             ))}
           </div>
         </div>
-      </section>
-      <section id="project-map" className="section wrap map-section">
-        <div className="section-top">
-          <div>
-            <p className="eyebrow">{t("IN YOUR NEIGHBOURHOOD")}</p>
-            <h2>
-              {t("A little closer")}
-              {locale === "en" ? " " : null}
-              <em>{t("to home.")}</em>
-            </h2>
-          </div>
-          <p className="section-description">
-            {t(
-              "Explore our staging projects across the GTA and beyond. Find a space near you.",
-            )}
-          </p>
-        </div>
-        <ProjectExplorer projects={projectSummaries} locale={locale} />
       </section>
       <section id="process" className="process-section section">
         <div className="wrap">
