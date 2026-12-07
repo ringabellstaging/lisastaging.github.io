@@ -1,29 +1,46 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import {
   AttributionControl,
   MapContainer,
   Marker,
-  Popup,
   TileLayer,
+  Tooltip,
   useMap,
 } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import ProjectLink from "./ProjectLink";
 import type { ProjectSummary } from "@/lib/projects";
-import { localizedPath, translator, type Locale } from "@/lib/i18n";
+import { cityLabel, translator, type Locale } from "@/lib/i18n";
+
+// Coordinates are rounded for privacy, so a closer view would add nothing.
+const FOCUS_ZOOM = 12;
+// The map stays inside Ontario: south-west and north-east corners of the province.
+const ONTARIO: L.LatLngBoundsExpression = [
+  [41.6, -95.2],
+  [56.9, -74.3],
+];
+// The widest view: most of southern Ontario, not the whole continent.
+const MIN_ZOOM = 7;
+// Below this zoom the pins crowd together, so they are drawn smaller.
+const FAR_ZOOM = 11;
+// A slim pin with a white centre; the centre gives way to a count for a group.
+const PIN =
+  '<svg viewBox="0 0 24 34"><path d="M12 1.5C6.2 1.5 1.5 6.15 1.5 11.9c0 7.3 8.7 19.2 10.1 21.05a.5.5 0 0 0 .8 0c1.4-1.85 10.1-13.75 10.1-21.05C22.5 6.15 17.8 1.5 12 1.5z"/><circle cx="12" cy="11.9" r="3.7"/></svg>';
 
 function MapViewport({
   projects,
-  selectedId,
+  focusId,
   locale,
+  onUserMove,
 }: {
   projects: ProjectSummary[];
-  selectedId?: string;
+  focusId?: string;
   locale: Locale;
+  onUserMove: () => void;
 }) {
   const map = useMap();
+  const first = useRef(true);
   useEffect(() => {
     const t = translator(locale);
     for (const [selector, label] of [
@@ -37,20 +54,54 @@ function MapViewport({
       map.getContainer().querySelector(selector)?.setAttribute("title", label);
     }
   }, [map, locale]);
+  // Fly to the project in focus; with none in focus, show every project.
   useEffect(() => {
-    if (projects.length)
-      map.fitBounds(
-        L.latLngBounds(projects.map((p) => [p.latitude, p.longitude])),
-        { padding: [45, 45], maxZoom: 12, animate: false },
-      );
-  }, [map, projects]);
+    if (!projects.length) return;
+    map.invalidateSize(false);
+    const animate =
+      !first.current &&
+      map.getSize().x > 0 &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    first.current = false;
+    const focus = projects.find((p) => p.id === focusId);
+    if (focus) {
+      const target = L.latLng(focus.latitude, focus.longitude);
+      if (animate)
+        map.flyTo(target, FOCUS_ZOOM, { duration: 1.6, easeLinearity: 0.2 });
+      else map.setView(target, FOCUS_ZOOM, { animate: false });
+      return;
+    }
+    const bounds = L.latLngBounds(
+      projects.map((p) => [p.latitude, p.longitude]),
+    );
+    // A small map keeps a narrower margin, so that it need not zoom out further.
+    const margin = Math.min(45, Math.round(map.getSize().y / 11));
+    const options = {
+      padding: [margin, margin] as [number, number],
+      maxZoom: 12,
+    };
+    if (animate) map.flyToBounds(bounds, { ...options, duration: 1.2 });
+    else map.fitBounds(bounds, { ...options, animate: false });
+  }, [map, projects, focusId]);
+  // A visitor who touches the map takes over from the automatic tour.
   useEffect(() => {
-    const selected = projects.find((p) => p.id === selectedId);
-    if (selected)
-      map.panTo([selected.latitude, selected.longitude], {
-        animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      });
-  }, [map, projects, selectedId]);
+    const container = map.getContainer();
+    container.addEventListener("pointerdown", onUserMove);
+    container.addEventListener("keydown", onUserMove);
+    return () => {
+      container.removeEventListener("pointerdown", onUserMove);
+      container.removeEventListener("keydown", onUserMove);
+    };
+  }, [map, onUserMove]);
+  useEffect(() => {
+    const mark = () =>
+      map.getContainer().classList.toggle("is-far", map.getZoom() < FAR_ZOOM);
+    mark();
+    map.on("zoomend", mark);
+    return () => {
+      map.off("zoomend", mark);
+    };
+  }, [map]);
   useEffect(() => {
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(map.getContainer());
@@ -60,13 +111,19 @@ function MapViewport({
 }
 export default function ProjectMap({
   projects,
-  selectedId,
+  focusId,
+  activeId,
   onSelect,
+  onUserMove,
   locale = "en",
 }: {
   projects: ProjectSummary[];
-  selectedId?: string;
+  /** The project the map flies to. Leave empty to show all projects. */
+  focusId?: string;
+  /** The project whose marker is highlighted and labelled. */
+  activeId?: string;
   onSelect: (id: string) => void;
+  onUserMove: () => void;
   locale?: Locale;
 }) {
   const [tileError, setTileError] = useState(false);
@@ -85,11 +142,31 @@ export default function ProjectMap({
     }
     return [...grouped.values()];
   }, [projects]);
+  // Reuse icons so that only the markers that change are redrawn.
+  const icons = useRef(new Map<string, L.DivIcon>());
+  const iconFor = (count: number, active: boolean) => {
+    const key = `${count}:${active}`;
+    let icon = icons.current.get(key);
+    if (!icon) {
+      icon = L.divIcon({
+        className: "oaktime-marker",
+        // The pin floats above its shadow; rings spread from the one in focus.
+        html: `<span class="ground"></span>${active ? '<i class="ripple"></i><i class="ripple"></i>' : ""}<span aria-hidden="true" class="pin${active ? " is-active" : ""}${count > 1 ? " is-group" : ""}">${PIN}${count > 1 ? `<b>${count}</b>` : ""}</span>`,
+        iconSize: [30, 42],
+        iconAnchor: [15, 42],
+      });
+      icons.current.set(key, icon);
+    }
+    return icon;
+  };
   return (
     <>
       <MapContainer
         center={[43.9, -79.4]}
         zoom={9}
+        minZoom={MIN_ZOOM}
+        maxBounds={ONTARIO}
+        maxBoundsViscosity={1}
         scrollWheelZoom={false}
         attributionControl={false}
         className="leaflet-project-map"
@@ -107,56 +184,47 @@ export default function ProjectMap({
         />
         <MapViewport
           projects={projects}
-          selectedId={selectedId}
+          focusId={focusId}
           locale={locale}
+          onUserMove={onUserMove}
         />
-        {groups.map((group) => (
-          <Marker
-            key={`${group[0].latitude},${group[0].longitude}`}
-            position={[group[0].latitude, group[0].longitude]}
-            title={markerLabel(group)}
-            icon={L.divIcon({
-              className: "oaktime-marker",
-              html: `<span aria-hidden="true" class="${group.some((p) => p.id === selectedId) ? "active" : ""}">${group.length > 1 ? group.length : "•"}</span>`,
-              iconSize: [30, 30],
-              iconAnchor: [15, 15],
-            })}
-            eventHandlers={{
-              click: () => onSelect(group[0].id),
-              add: (event) => {
-                const marker = event.target as L.Marker;
-                marker
-                  .getElement()
-                  ?.setAttribute("aria-label", markerLabel(group));
-              },
-            }}
-          >
-            <Popup>
-              <div className="project-popup">
-                <small>
-                  {t(
-                    "STAGED BY OAKTIME",
-                    "OAKTIME 布置案例",
-                    "OAKTIME 佈置案例",
-                  )}
-                </small>
-                {group.map((project) => (
-                  <div key={project.id}>
-                    <button type="button" onClick={() => onSelect(project.id)}>
-                      {project.title}
-                    </button>
-                    <ProjectLink
-                      href={localizedPath(`/${project.id}`, locale)}
-                      prefetchOnView
-                    >
-                      {t("View project ↗", "查看案例 ↗", "查看案例 ↗")}
-                    </ProjectLink>
-                  </div>
-                ))}
-              </div>
-            </Popup>
-          </Marker>
-        ))}
+        {groups.map((group) => {
+          const at = group.findIndex((p) => p.id === activeId);
+          const active = group[at];
+          return (
+            <Marker
+              key={`${group[0].latitude},${group[0].longitude}`}
+              position={[group[0].latitude, group[0].longitude]}
+              title={markerLabel(group)}
+              icon={iconFor(group.length, !!active)}
+              zIndexOffset={active ? 1000 : 0}
+              eventHandlers={{
+                // Projects that share a location take turns on each click.
+                click: () => onSelect(group[(at + 1) % group.length].id),
+                add: (event) => {
+                  const marker = event.target as L.Marker;
+                  marker
+                    .getElement()
+                    ?.setAttribute("aria-label", markerLabel(group));
+                },
+              }}
+            >
+              {/* With every project in view, a label would cover its neighbours. */}
+              {active && focusId && (
+                <Tooltip
+                  permanent
+                  direction="top"
+                  offset={[0, -50]}
+                  opacity={1}
+                  className="oaktime-pin-label"
+                >
+                  <strong>{active.title}</strong>
+                  <span>{cityLabel(active.city, locale)}</span>
+                </Tooltip>
+              )}
+            </Marker>
+          );
+        })}
       </MapContainer>
       {tileError && (
         <p role="status" className="map-error">

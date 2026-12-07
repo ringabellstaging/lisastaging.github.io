@@ -27,7 +27,9 @@ For a realistic local speed check, run `npm run build`, then `npm start -- --por
 - `lib/contact.ts`: public email, English/Mandarin telephone numbers and company address.
 - `scripts/migrate-projects.mjs`: one-time migration from legacy Markdown and map code. Do not rerun after editing the new JSON because it overwrites it. Original photo files are retained and served through `next/image`.
 
-The main page contains the hero, services, six selected projects, the map/list explorer, the process, verified reviews when available, FAQs and the inquiry form. The map module mounts only as the explorer enters the viewport. Full-size gallery images are requested only when the viewer is opened. Photos retain existing watermarks and credits.
+The main page contains the hero, services, the map explorer, the furniture preview, six selected projects, the process, verified reviews when available, FAQs and the inquiry form. The map module mounts only as the explorer enters the viewport.
+
+The explorer pairs the map with a large photo of the project in focus. It tours the projects by itself, flying from each one to its nearest neighbour, and stops for good as soon as a visitor uses the map, the arrows or a thumbnail; the play button resumes it. The tour waits while the pointer rests on the map or photo, while the section is off screen and while the tab is hidden. It does not start for visitors who ask for reduced motion or data saving. The map uses the standard OpenStreetMap tiles, toned down with a CSS filter in `app/globals.css`, so no other map provider or key is involved. Panning and zooming stay inside Ontario's bounding box (`ONTARIO` and `MIN_ZOOM` in `components/ProjectMap.tsx`); the box is a rectangle, so nearby parts of the United States and Quebec remain visible at the widest zoom. The pins are drawn in CSS and shrink when the map is zoomed out. Full-size gallery images are requested only when the viewer is opened. Photos retain existing watermarks and credits.
 
 Homepage and portfolio cards show city names, including their accessible labels and photo descriptions. Individual project pages and the map keep their street references and approximate locations.
 
@@ -37,7 +39,7 @@ Furniture sales/rentals, the 2026 first-collaboration promotion and WeChat/Xiaoh
 
 - Serve WebP through `next/image` to reduce first-request encoding latency. Cards, the hero and inline gallery images share quality 75; map thumbnails use 65 and the lightbox uses 90 only when opened. This avoids separately encoding the same photo at several nearly identical quality settings. Original files remain unchanged.
 - Responsive image sizes follow the actual grid breakpoints and maximum content width. Offscreen photos retain native lazy loading; only the hero or first project photo is prioritized.
-- Featured cards prefetch their routes when visible. Long project lists prefetch on hover, keyboard focus or touch, avoiding a burst of requests for every project. Map popup links use client navigation and prefetch when opened.
+- Featured cards prefetch their routes when visible. Long project lists prefetch on hover, keyboard focus or touch, avoiding a burst of requests for every project. The explorer's large photo links to its project with client navigation.
 - Measure a production build separately from dev compilation, and distinguish the first image request from a cached request. Recheck real mobile network performance on Vercel after deployment; local response times are not a production load-time guarantee.
 
 Implementation references: [Next.js image formats](https://nextjs.org/docs/15/app/api-reference/components/image#formats), [prefetching](https://nextjs.org/docs/15/app/guides/prefetching), and [production builds](https://nextjs.org/docs/15/app/api-reference/cli/next#next-build-options).
